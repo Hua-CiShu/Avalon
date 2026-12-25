@@ -38,6 +38,11 @@ export default function Room() {
     await emit('room:kick', { userId });
   }
 
+  async function addBot() {
+    const res = await emit('room:addBot');
+    if (res.error) alert(res.error);
+  }
+
   async function updateSettings(patch) {
     await emit('room:updateSettings', patch);
   }
@@ -55,7 +60,7 @@ export default function Room() {
         <ul className="player-list">
           {room.players.map((p) => (
             <li key={p.id}>
-              <span className="avatar">{(p.username || '?')[0].toUpperCase()}</span>
+              <span className={`avatar ${p.isBot ? 'bot' : ''}`}>{p.isBot ? 'AI' : (p.username || '?')[0].toUpperCase()}</span>
               <span>{p.username}{p.id === user.id && '（我）'}</span>
               {p.id === room.hostId && <span className="badge">房主</span>}
               {isHost && p.id !== user.id && (
@@ -94,6 +99,9 @@ export default function Room() {
             <button className="primary" disabled={!full} onClick={start}>
               {full ? '开始游戏' : `等待玩家加入（还差 ${room.capacity - room.players.length} 人）`}
             </button>
+            {!full && (
+              <button onClick={addBot}>+ 添加机器人陪玩</button>
+            )}
           </div>
         ) : (
           <p className="muted">等待房主开始游戏…（人数 {room.players.length}/{room.capacity}）</p>

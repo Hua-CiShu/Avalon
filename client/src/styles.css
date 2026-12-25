@@ -151,6 +151,10 @@ button.link.danger { color: var(--color-evil); background: none; }
   background: linear-gradient(135deg, var(--color-primary), #0d5c2c);
   display: inline-flex; align-items: center; justify-content: center; font-weight: 700;
 }
+.player-list .avatar.bot {
+  background: linear-gradient(135deg, #5a4a8a, #3a2f5c);
+  font-size: 13px;
+}
 .badge {
   background: var(--color-accent); color: var(--color-on-accent);
   font-size: 12px; border-radius: 4px; padding: 1px 6px;

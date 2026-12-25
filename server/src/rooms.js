@@ -1,7 +1,7 @@
 import {
-  ROLES, QUEST_SIZE, SIDE_COUNT,
-  createGame, currentLeader, nextLeader,
-  resolveQuest, rejectProposal, assassinate, nightInfoFor,
+  ROLES, QUEST_SIZE,
+  createGame, currentLeader,
+  resolveQuest, rejectProposal, assassinate, nightInfoFor, shuffle,
 } from './game.js';
 import { recordGameResult } from './db.js';
 
@@ -39,7 +39,7 @@ function publicRoom(room) {
     hostId: room.hostId,
     capacity: room.capacity,
     options: room.options,
-    players: room.players.map((p) => ({ id: p.id, username: p.username })),
+    players: room.players.map((p) => ({ id: p.id, username: p.username, isBot: !!p.isBot })),
     phase: room.game ? room.game.phase : 'lobby',
   };
 }
@@ -116,8 +116,9 @@ export function initRooms(io) {
   function broadcastRoom(room) {
     io.to(`room:${room.code}`).emit('room:update', publicRoom(room));
     for (const p of room.players) {
-      io.to(`user:${p.id}`).emit('game:state', gameStateFor(room, p.id));
+      if (!p.isBot) io.to(`user:${p.id}`).emit('game:state', gameStateFor(room, p.id));
     }
+    scheduleBots(room);
   }
 
   function log(room, text) {
@@ -147,13 +148,16 @@ export function initRooms(io) {
     }
 
     room.players.splice(idx, 1);
-    if (room.players.length === 0) {
+    if (room.players.length === 0 || room.players.every((p) => p.isBot)) {
+      // 真人走光了，房间连同机器人一起销毁
+      if (room.botTimer) clearTimeout(room.botTimer);
       rooms.delete(room.code);
       return;
     }
     if (room.hostId === socket.user.id) {
-      room.hostId = room.players[0].id;
-      log(room, `房主离开，${room.players[0].username} 成为新房主`);
+      const next = room.players.find((p) => !p.isBot);
+      room.hostId = next.id;
+      log(room, `房主离开，${next.username} 成为新房主`);
     }
     if (!silent) log(room, `${socket.user.username} 离开了房间`);
     broadcastRoom(room);
@@ -163,10 +167,122 @@ export function initRooms(io) {
     const g = room.game;
     if (g.phase !== 'ended' || g.statsRecorded) return;
     g.statsRecorded = true;
-    const winnerIds = g.players
-      .filter((p) => ROLES[p.role].side === g.winner)
-      .map((p) => p.id);
-    recordGameResult(g.players.map((p) => p.id), winnerIds);
+    // 只统计真实玩家的战绩
+    const humans = g.players.filter((p) => !p.id.startsWith('bot:'));
+    const winnerIds = new Set(
+      g.players.filter((p) => ROLES[p.role].side === g.winner).map((p) => p.id)
+    );
+    recordGameResult(
+      humans.map((p) => p.id),
+      humans.filter((p) => winnerIds.has(p.id)).map((p) => p.id)
+    );
+  }
+
+  // ---------- 投票 / 任务结算（人机共用） ----------
+
+  function resolveVotes(room, g) {
+    if (Object.keys(g.proposal.votes).length !== g.playerCount) return;
+    const approves = Object.values(g.proposal.votes).filter(Boolean).length;
+    if (approves > g.playerCount / 2) {
+      log(room, `队伍通过（${approves} 赞成 / ${g.playerCount - approves} 反对）`);
+      g.phase = 'quest';
+      g.questVotes = {};
+    } else {
+      log(room, `队伍被否决（${approves} 赞成 / ${g.playerCount - approves} 反对）`);
+      rejectProposal(g);
+      if (g.phase === 'propose') g.proposal = null;
+    }
+  }
+
+  function resolveQuests(room, g) {
+    if (Object.keys(g.questVotes).length !== g.proposal.team.length) return;
+    const fails = Object.values(g.questVotes).filter((v) => !v).length;
+    const size = g.proposal.team.length;
+    resolveQuest(g);
+    log(room, `任务结果：${size - fails} 成功 / ${fails} 失败 — ${g.questResults.at(-1) ? '任务成功' : '任务失败'}`);
+    g.proposal = null;
+    g.questVotes = {};
+    if (g.phase === 'assassinate') {
+      log(room, '三次任务成功！刺客有一次刺杀梅林的机会');
+    }
+  }
+
+  // ---------- 机器人 ----------
+
+  function isBot(room, id) {
+    return !!room.players.find((p) => p.id === id)?.isBot;
+  }
+
+  // 执行一步机器人行动；没有可执行的行动时返回 false
+  function botAction(room) {
+    const g = room.game;
+    if (!g || g.phase === 'ended') return false;
+    const bots = g.players.filter((p) => isBot(room, p.id)).map((p) => p.id);
+    if (bots.length === 0) return false;
+
+    if (g.phase === 'reveal') {
+      const pending = bots.filter((id) => !g.ready.has(id));
+      if (pending.length === 0) return false;
+      for (const id of pending) g.ready.add(id);
+      if (g.ready.size === g.playerCount) {
+        g.phase = 'propose';
+        log(room, '所有人已确认角色，任务开始');
+      }
+      return true;
+    }
+
+    if (g.phase === 'propose' && bots.includes(currentLeader(g))) {
+      const size = QUEST_SIZE[g.playerCount][g.round];
+      const team = shuffle([...g.order]).slice(0, size);
+      g.proposal = { team, votes: {} };
+      g.phase = 'vote';
+      log(room, `${nameOf(room, currentLeader(g))} 提议队伍：${team.map((id) => nameOf(room, id)).join('、')}`);
+      return true;
+    }
+
+    if (g.phase === 'vote') {
+      const id = bots.find((b) => g.proposal.votes[b] === undefined);
+      if (!id) return false;
+      g.proposal.votes[id] = Math.random() < 0.65;
+      resolveVotes(room, g);
+      return true;
+    }
+
+    if (g.phase === 'quest') {
+      const id = bots.find((b) => g.proposal.team.includes(b) && g.questVotes[b] === undefined);
+      if (!id) return false;
+      const me = g.players.find((p) => p.id === id);
+      const evil = ROLES[me.role].side === 'evil';
+      g.questVotes[id] = evil ? Math.random() >= 0.6 : true; // 邪恶机器人 60% 概率破坏
+      resolveQuests(room, g);
+      return true;
+    }
+
+    if (g.phase === 'assassinate') {
+      const assassinBot = bots.find((b) => g.players.find((p) => p.id === b)?.role === 'assassin');
+      if (!assassinBot) return false;
+      const targets = g.players.filter((p) => p.id !== assassinBot);
+      const target = targets[Math.floor(Math.random() * targets.length)];
+      assassinate(g, target.id);
+      log(room, `刺客刺杀了 ${nameOf(room, target.id)}（${ROLES[target.role].name}）`);
+      return true;
+    }
+
+    return false;
+  }
+
+  // 链式调度：每 800ms 执行一步，让玩家能看清机器人的操作
+  function scheduleBots(room) {
+    if (room.botTimer || !room.players.some((p) => p.isBot)) return;
+    room.botTimer = setTimeout(() => {
+      room.botTimer = null;
+      if (!rooms.has(room.code)) return;
+      if (botAction(room)) {
+        touch(room);
+        broadcastRoom(room);
+        endGameIfDone(room);
+      }
+    }, 800);
   }
 
   io.on('connection', (socket) => {
@@ -258,17 +374,38 @@ export function initRooms(io) {
       if (!room || room.hostId !== user.id || room.game) return cb?.({ error: '无权操作' });
       const target = room.players.find((p) => p.id === data?.userId);
       if (!target || target.id === user.id) return cb?.({ error: '无效目标' });
-      const targetSockets = io.sockets.sockets;
-      for (const [, s] of targetSockets) {
-        if (s.user?.id === target.id) {
-          s.leave(`room:${room.code}`);
-          s.emit('room:kicked');
+      if (!target.isBot) {
+        for (const [, s] of io.sockets.sockets) {
+          if (s.user?.id === target.id) {
+            s.leave(`room:${room.code}`);
+            s.emit('room:kicked');
+          }
         }
       }
       room.players = room.players.filter((p) => p.id !== target.id);
       log(room, `${target.username} 被移出房间`);
       broadcastRoom(room);
       cb?.({});
+    });
+
+    socket.on('room:addBot', (_data, cb) => {
+      const room = getRoomOf(user.id);
+      if (!room) return cb?.({ error: '你不在房间中' });
+      if (room.hostId !== user.id) return cb?.({ error: '只有房主可以添加机器人' });
+      if (room.game && room.game.phase !== 'ended') return cb?.({ error: '游戏进行中不能添加' });
+      if (room.players.length >= room.capacity) return cb?.({ error: '房间已满' });
+      room.botSeq = (room.botSeq || 0) + 1;
+      const bot = {
+        id: `bot:${room.code}:${room.botSeq}`,
+        username: `机器人${room.botSeq}号`,
+        isBot: true,
+      };
+      room.players.push(bot);
+      touch(room);
+      log(room, `${bot.username} 加入了房间`);
+      cb?.({ room: publicRoom(room) });
+      broadcastRoom(room);
+      io.emit('rooms:changed', listPublicRooms());
     });
 
     socket.on('game:start', (_data, cb) => {
@@ -329,19 +466,7 @@ export function initRooms(io) {
       if (g.proposal.votes[user.id] !== undefined) return cb?.({ error: '你已投过票' });
       g.proposal.votes[user.id] = !!data?.approve;
       touch(room);
-
-      if (Object.keys(g.proposal.votes).length === g.playerCount) {
-        const approves = Object.values(g.proposal.votes).filter(Boolean).length;
-        if (approves > g.playerCount / 2) {
-          log(room, `队伍通过（${approves} 赞成 / ${g.playerCount - approves} 反对）`);
-          g.phase = 'quest';
-          g.questVotes = {};
-        } else {
-          log(room, `队伍被否决（${approves} 赞成 / ${g.playerCount - approves} 反对）`);
-          rejectProposal(g);
-          if (g.phase === 'propose') g.proposal = null;
-        }
-      }
+      resolveVotes(room, g);
       cb?.({});
       broadcastRoom(room);
       endGameIfDone(room);
@@ -358,18 +483,7 @@ export function initRooms(io) {
       // 好人只能投成功，坏人可选成功或失败
       g.questVotes[user.id] = success;
       touch(room);
-
-      if (Object.keys(g.questVotes).length === g.proposal.team.length) {
-        const fails = Object.values(g.questVotes).filter((v) => !v).length;
-        const size = g.proposal.team.length;
-        resolveQuest(g);
-        log(room, `任务结果：${size - fails} 成功 / ${fails} 失败 — ${g.questResults.at(-1) ? '任务成功' : '任务失败'}`);
-        g.proposal = null;
-        g.questVotes = {};
-        if (g.phase === 'assassinate') {
-          log(room, '三次任务成功！刺客有一次刺杀梅林的机会');
-        }
-      }
+      resolveQuests(room, g);
       cb?.({});
       broadcastRoom(room);
       endGameIfDone(room);
