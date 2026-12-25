@@ -1,17 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { emit, getSocket } from '../socket.js';
 import { useApp } from '../App.jsx';
+import Avatar from '../components/Avatar.jsx';
+import InteractMenu from '../components/InteractMenu.jsx';
+import InteractLayer from '../components/InteractLayer.jsx';
+import LogList from '../components/LogList.jsx';
 import Game from './Game.jsx';
 
 export default function Room() {
   const { code } = useParams();
-  const { room, game, user, logs } = useApp();
+  const { room, game, user, clearRoomState } = useApp();
   const navigate = useNavigate();
+  const [menuFor, setMenuFor] = useState(null);
 
   // 断线重连后服务器会推送 room:update；若没有则回大厅
   useEffect(() => {
-    const s = getSocket();
+    getSocket();
     const timer = setTimeout(() => {
       if (!room) navigate('/lobby');
     }, 3000);
@@ -19,13 +24,19 @@ export default function Room() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!room) return <div className="center-page">正在进入房间…</div>;
-  if (room.phase !== 'lobby' || game) return <Game />;
+  if (room.phase !== 'lobby' || game) return (
+    <>
+      <Game />
+      <InteractLayer />
+    </>
+  );
 
   const isHost = room.hostId === user.id;
   const full = room.players.length === room.capacity;
 
   async function leave() {
     await emit('room:leave');
+    clearRoomState();
     navigate('/lobby');
   }
 
@@ -59,12 +70,27 @@ export default function Room() {
         <h3>玩家（{room.players.length}/{room.capacity}）</h3>
         <ul className="player-list">
           {room.players.map((p) => (
-            <li key={p.id}>
-              <span className={`avatar ${p.isBot ? 'bot' : ''}`}>{p.isBot ? 'AI' : (p.username || '?')[0].toUpperCase()}</span>
+            <li key={p.id} data-seat={p.id} style={{ position: 'relative' }}>
+              <Avatar avatar={p.avatar} size={30} />
               <span>{p.username}{p.id === user.id && '（我）'}</span>
               {p.id === room.hostId && <span className="badge">房主</span>}
               {isHost && p.id !== user.id && (
                 <button className="link danger" onClick={() => kick(p.id)}>移出</button>
+              )}
+              {p.id !== user.id && (
+                <button
+                  className="link"
+                  title="互动"
+                  style={{ textDecoration: 'none', marginLeft: 'auto' }}
+                  onClick={() => setMenuFor(menuFor === p.id ? null : p.id)}
+                >
+                  🍅
+                </button>
+              )}
+              {menuFor === p.id && (
+                <div style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30 }}>
+                  <InteractMenu targetId={p.id} onClose={() => setMenuFor(null)} />
+                </div>
               )}
             </li>
           ))}
@@ -112,10 +138,9 @@ export default function Room() {
 
       <aside className="card log-panel">
         <h3>房间动态</h3>
-        <ul>
-          {logs.slice(-12).map((l, i) => <li key={i}>{l.text}</li>)}
-        </ul>
+        <LogList />
       </aside>
+      <InteractLayer />
     </div>
   );
 }

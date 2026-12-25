@@ -10,11 +10,11 @@ const N = 5;
 const results = [];
 const ok = (name, cond) => { results.push([name, cond]); console.log(`${cond ? 'PASS' : 'FAIL'} ${name}`); };
 
-async function api(path, body, token) {
+async function api(path, body, token, method = 'POST') {
   const res = await fetch(`${URL_BASE}/api${path}`, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(body),
+    body: body ? JSON.stringify(body) : undefined,
   });
   return res.json();
 }
@@ -24,11 +24,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class Bot {
   constructor(user, token) {
     this.user = user;
+    this.token = token;
     this.state = null;
     this.room = null;
+    this.left = false;
+    this.interactions = [];
     this.socket = io(URL_BASE, { auth: { token } });
     this.socket.on('game:state', (s) => (this.state = s));
     this.socket.on('room:update', (r) => (this.room = r));
+    this.socket.on('room:left', () => { this.left = true; this.room = null; this.state = null; });
+    this.socket.on('game:interact', (i) => this.interactions.push(i));
   }
   emit(event, data) {
     return new Promise((resolve) => this.socket.emit(event, data, resolve));
@@ -47,11 +52,26 @@ ok('注册 5 个账户', bots.length === N);
 // 房主建房，其余加入
 const create = await bots[0].emit('room:create', { capacity: N, options: {} });
 ok('创建房间', !!create.room);
+await sleep(200);
+ok('创建者立即收到 room:update（无需刷新）', bots[0].room?.code === create.room.code);
+ok('房间玩家带头像字段', bots[0].room.players.every((p) => !!p.avatar));
 const code = create.room.code;
 for (let i = 1; i < N; i++) {
   const join = await bots[i].emit('room:join', { code });
   ok(`玩家${i} 加入房间`, !!join.room);
 }
+
+// 互动：1 号朝 0 号丢番茄
+await sleep(200);
+const interactRes = await bots[1].emit('room:interact', { kind: 'tomato', targetId: bots[0].user.id });
+await sleep(200);
+ok('互动事件被接受', !interactRes.error);
+ok('目标收到互动广播', bots[0].interactions.some((i) => i.kind === 'tomato' && i.fromId === bots[1].user.id));
+const spam = await bots[1].emit('room:interact', { kind: 'bomb', targetId: bots[0].user.id });
+ok('互动限频生效', spam.error === '太快了，歇一会儿再丢');
+await sleep(3200);
+const taunt = await bots[1].emit('room:interact', { kind: 'taunt', targetId: bots[0].user.id, text: '就这？' });
+ok('嘲讽被接受', !taunt.error);
 
 const start = await bots[0].emit('game:start');
 ok('开始游戏', !start.error);
@@ -65,6 +85,7 @@ ok('有梅林', roles.includes('merlin'));
 ok('有刺客', roles.includes('assassin'));
 const merlin = bots.find((b) => b.state.me.role === 'merlin');
 ok('梅林看到 2 个坏人', merlin.state.me.nightTargets.length === 2);
+ok('夜间信息目标带头像', merlin.state.me.nightTargets.every((t) => !!t.avatar));
 
 // 全员确认角色
 for (const b of bots) await b.emit('game:ready');
@@ -114,7 +135,36 @@ ok('结束公开全部角色', bots[0].state.seats.every((s) => !!s.role));
 console.log('结局：', bots[0].state.winner, '-', bots[0].state.endReason);
 console.log('任务结果：', JSON.stringify(bots[0].state.questResults));
 
-const me = await api('/me', undefined, bots[0].socket.auth.token).catch(() => null);
+// 战绩入库与个人主页 API
+await sleep(300);
+const overview = await api('/profile/overview', undefined, bots[0].token, 'GET');
+ok('总览战绩已记录', overview.totals.games >= 1);
+ok('按角色统计存在', overview.byRole.length >= 1);
+const history = await api('/profile/games', undefined, bots[0].token, 'GET');
+ok('历史对局含本局', history.games.length >= 1 && history.games[0].players.length === N);
+const rivals = await api('/profile/rivals', undefined, bots[0].token, 'GET');
+ok('交手玩家统计存在', rivals.rivals.length === N - 1);
+
+// 头像设置
+const setAv = await api('/me/avatar', { avatar: 'dragon' }, bots[0].token);
+ok('设置头像', setAv.user?.avatar === 'dragon');
+const badAv = await api('/me/avatar', { avatar: 'hacker' }, bots[0].token);
+ok('拒绝非法头像', !!badAv.error);
+
+// 离开房间：客户端收到 room:left，状态应清空
+await bots[0].emit('room:leave');
+await sleep(300);
+ok('离开后收到 room:left（本地状态清空）', bots[0].left === true);
+
+// 再来一局路径：房主离开换 1 号成房主，补一个机器人后重新开局
+const again = await bots[1].emit('game:start');
+ok('人数不足时无法开始', !!again.error);
+const addBot = await bots[1].emit('room:addBot');
+ok('新房主添加机器人补位', !addBot.error);
+const again2 = await bots[1].emit('game:start');
+ok('新房主可再来一局', !again2.error);
+await sleep(300);
+ok('再来一局回到角色确认', bots[1].state.phase === 'reveal');
 
 // 清理
 for (const b of bots) b.socket.close();

@@ -3,7 +3,15 @@ import {
   createGame, currentLeader,
   resolveQuest, rejectProposal, assassinate, nightInfoFor, shuffle,
 } from './game.js';
-import { recordGameResult } from './db.js';
+import crypto from 'node:crypto';
+import { recordMatch } from './db.js';
+
+const INTERACT_COOLDOWN = 3000; // 互动限频：每人 3 秒一次
+const TAUNTS = [
+  '就这？', '梅林我知道是你！', '正义必胜！', '邪恶终将统治阿瓦隆！',
+  '这波操作我给满分', '你在怀疑我？', '听我一句劝', '快点决定吧！',
+  '我可是好人！', '有意思……',
+];
 
 const rooms = new Map(); // code -> room
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -39,13 +47,17 @@ function publicRoom(room) {
     hostId: room.hostId,
     capacity: room.capacity,
     options: room.options,
-    players: room.players.map((p) => ({ id: p.id, username: p.username, isBot: !!p.isBot })),
+    players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar || 'servant', isBot: !!p.isBot })),
     phase: room.game ? room.game.phase : 'lobby',
   };
 }
 
 function nameOf(room, id) {
   return room.players.find((p) => p.id === id)?.username || '?';
+}
+
+function avatarOf(room, id) {
+  return room.players.find((p) => p.id === id)?.avatar || 'servant';
 }
 
 function gameStateFor(room, userId) {
@@ -58,6 +70,8 @@ function gameStateFor(room, userId) {
     return {
       id,
       username: nameOf(room, id),
+      avatar: avatarOf(room, id),
+      isBot: !!room.players.find((p) => p.id === id)?.isBot,
       // 游戏结束后公开所有角色
       role: g.phase === 'ended' ? gp.role : undefined,
     };
@@ -85,7 +99,7 @@ function gameStateFor(room, userId) {
       role: me.role,
       side: ROLES[me.role].side,
       nightText: info.text,
-      nightTargets: info.targets.map((t) => ({ id: t.id, username: nameOf(room, t.id) })),
+      nightTargets: info.targets.map((t) => ({ id: t.id, username: nameOf(room, t.id), avatar: avatarOf(room, t.id) })),
       ready: g.ready.has(userId),
     };
   }
@@ -121,8 +135,14 @@ export function initRooms(io) {
     scheduleBots(room);
   }
 
-  function log(room, text) {
-    io.to(`room:${room.code}`).emit('game:log', { text, at: Date.now() });
+  // kind: system | action | vote | quest | result | interact
+  function log(room, text, { kind = 'system', playerId = null } = {}) {
+    io.to(`room:${room.code}`).emit('game:log', {
+      text, kind, playerId,
+      username: playerId ? nameOf(room, playerId) : null,
+      avatar: playerId ? avatarOf(room, playerId) : null,
+      at: Date.now(),
+    });
   }
 
   function getRoomOf(userId) {
@@ -148,6 +168,8 @@ export function initRooms(io) {
     }
 
     room.players.splice(idx, 1);
+    // 明确告知离开者：房间状态已失效，前端据此清空本地状态
+    socket.emit('room:left');
     if (room.players.length === 0 || room.players.every((p) => p.isBot)) {
       // 真人走光了，房间连同机器人一起销毁
       if (room.botTimer) clearTimeout(room.botTimer);
@@ -159,23 +181,33 @@ export function initRooms(io) {
       room.hostId = next.id;
       log(room, `房主离开，${next.username} 成为新房主`);
     }
-    if (!silent) log(room, `${socket.user.username} 离开了房间`);
+    if (!silent) log(room, `${socket.user.username} 离开了房间`, { kind: 'action', playerId: socket.user.id });
     broadcastRoom(room);
   }
 
   function endGameIfDone(room) {
     const g = room.game;
-    if (g.phase !== 'ended' || g.statsRecorded) return;
+    if (!g || g.phase !== 'ended' || g.statsRecorded) return;
     g.statsRecorded = true;
-    // 只统计真实玩家的战绩
-    const humans = g.players.filter((p) => !p.id.startsWith('bot:'));
-    const winnerIds = new Set(
-      g.players.filter((p) => ROLES[p.role].side === g.winner).map((p) => p.id)
-    );
-    recordGameResult(
-      humans.map((p) => p.id),
-      humans.filter((p) => winnerIds.has(p.id)).map((p) => p.id)
-    );
+    // 完整对局入库；战绩只统计真实玩家
+    recordMatch({
+      id: crypto.randomUUID(),
+      playerCount: g.playerCount,
+      options: room.options,
+      winner: g.winner,
+      endReason: g.endReason,
+      questResults: g.questResults,
+      rounds: g.questResults.length,
+      startedAt: g.startedAt || room.lastActive,
+      endedAt: Date.now(),
+      players: g.players.map((p) => ({
+        id: p.id,
+        username: nameOf(room, p.id),
+        role: p.role,
+        side: ROLES[p.role].side,
+        won: ROLES[p.role].side === g.winner,
+      })),
+    });
   }
 
   // ---------- 投票 / 任务结算（人机共用） ----------
@@ -184,11 +216,11 @@ export function initRooms(io) {
     if (Object.keys(g.proposal.votes).length !== g.playerCount) return;
     const approves = Object.values(g.proposal.votes).filter(Boolean).length;
     if (approves > g.playerCount / 2) {
-      log(room, `队伍通过（${approves} 赞成 / ${g.playerCount - approves} 反对）`);
+      log(room, `队伍通过（${approves} 赞成 / ${g.playerCount - approves} 反对）`, { kind: 'vote' });
       g.phase = 'quest';
       g.questVotes = {};
     } else {
-      log(room, `队伍被否决（${approves} 赞成 / ${g.playerCount - approves} 反对）`);
+      log(room, `队伍被否决（${approves} 赞成 / ${g.playerCount - approves} 反对）`, { kind: 'vote' });
       rejectProposal(g);
       if (g.phase === 'propose') g.proposal = null;
     }
@@ -199,11 +231,11 @@ export function initRooms(io) {
     const fails = Object.values(g.questVotes).filter((v) => !v).length;
     const size = g.proposal.team.length;
     resolveQuest(g);
-    log(room, `任务结果：${size - fails} 成功 / ${fails} 失败 — ${g.questResults.at(-1) ? '任务成功' : '任务失败'}`);
+    log(room, `任务结果：${size - fails} 成功 / ${fails} 失败 — ${g.questResults.at(-1) ? '任务成功' : '任务失败'}`, { kind: 'quest' });
     g.proposal = null;
     g.questVotes = {};
     if (g.phase === 'assassinate') {
-      log(room, '三次任务成功！刺客有一次刺杀梅林的机会');
+      log(room, '三次任务成功！刺客有一次刺杀梅林的机会', { kind: 'result' });
     }
   }
 
@@ -226,7 +258,7 @@ export function initRooms(io) {
       for (const id of pending) g.ready.add(id);
       if (g.ready.size === g.playerCount) {
         g.phase = 'propose';
-        log(room, '所有人已确认角色，任务开始');
+        log(room, '所有人已确认角色，任务开始', { kind: 'result' });
       }
       return true;
     }
@@ -236,7 +268,7 @@ export function initRooms(io) {
       const team = shuffle([...g.order]).slice(0, size);
       g.proposal = { team, votes: {} };
       g.phase = 'vote';
-      log(room, `${nameOf(room, currentLeader(g))} 提议队伍：${team.map((id) => nameOf(room, id)).join('、')}`);
+      log(room, `${nameOf(room, currentLeader(g))} 提议队伍：${team.map((id) => nameOf(room, id)).join('、')}`, { kind: 'action', playerId: currentLeader(g) });
       return true;
     }
 
@@ -264,7 +296,7 @@ export function initRooms(io) {
       const targets = g.players.filter((p) => p.id !== assassinBot);
       const target = targets[Math.floor(Math.random() * targets.length)];
       assassinate(g, target.id);
-      log(room, `刺客刺杀了 ${nameOf(room, target.id)}（${ROLES[target.role].name}）`);
+      log(room, `刺客刺杀了 ${nameOf(room, target.id)}（${ROLES[target.role].name}）`, { kind: 'result' });
       return true;
     }
 
@@ -313,7 +345,7 @@ export function initRooms(io) {
           mordred: !!data?.options?.mordred,
           oberon: !!data?.options?.oberon,
         },
-        players: [{ id: user.id, username: user.username }],
+        players: [{ id: user.id, username: user.username, avatar: user.avatar || 'servant' }],
         game: null,
         createdAt: Date.now(),
         lastActive: Date.now(),
@@ -321,6 +353,7 @@ export function initRooms(io) {
       rooms.set(room.code, room);
       socket.join(`room:${room.code}`);
       cb?.({ room: publicRoom(room) });
+      broadcastRoom(room); // 创建者立即收到 room:update，前端据此进入房间
       io.emit('rooms:changed', listPublicRooms());
     });
 
@@ -330,10 +363,10 @@ export function initRooms(io) {
       if (!room) return cb?.({ error: '房间不存在' });
       if (room.game && room.game.phase !== 'ended') return cb?.({ error: '游戏已开始，无法加入' });
       if (room.players.length >= room.capacity) return cb?.({ error: '房间已满' });
-      room.players.push({ id: user.id, username: user.username });
+      room.players.push({ id: user.id, username: user.username, avatar: user.avatar || 'servant' });
       touch(room);
       socket.join(`room:${room.code}`);
-      log(room, `${user.username} 加入了房间`);
+      log(room, `${user.username} 加入了房间`, { kind: 'action', playerId: user.id });
       cb?.({ room: publicRoom(room) });
       broadcastRoom(room);
       io.emit('rooms:changed', listPublicRooms());
@@ -398,11 +431,12 @@ export function initRooms(io) {
       const bot = {
         id: `bot:${room.code}:${room.botSeq}`,
         username: `机器人${room.botSeq}号`,
+        avatar: 'bot',
         isBot: true,
       };
       room.players.push(bot);
       touch(room);
-      log(room, `${bot.username} 加入了房间`);
+      log(room, `${bot.username} 加入了房间`, { kind: 'action' });
       cb?.({ room: publicRoom(room) });
       broadcastRoom(room);
       io.emit('rooms:changed', listPublicRooms());
@@ -417,8 +451,9 @@ export function initRooms(io) {
         return cb?.({ error: `需要 ${room.capacity} 人才能开始，当前 ${room.players.length} 人` });
       }
       room.game = createGame(room.players.map((p) => p.id), room.options);
+      room.game.startedAt = Date.now();
       touch(room);
-      log(room, '游戏开始！请查看自己的角色');
+      log(room, '游戏开始！请查看自己的角色', { kind: 'result' });
       cb?.({});
       broadcastRoom(room);
       io.emit('rooms:changed', listPublicRooms());
@@ -433,7 +468,7 @@ export function initRooms(io) {
       touch(room);
       if (g.ready.size === g.playerCount) {
         g.phase = 'propose';
-        log(room, '所有人已确认角色，任务开始');
+        log(room, '所有人已确认角色，任务开始', { kind: 'result' });
       }
       cb?.({});
       broadcastRoom(room);
@@ -453,7 +488,7 @@ export function initRooms(io) {
       g.proposal = { team, votes: {} };
       g.phase = 'vote';
       touch(room);
-      log(room, `${nameOf(room, user.id)} 提议队伍：${team.map((id) => nameOf(room, id)).join('、')}`);
+      log(room, `${nameOf(room, user.id)} 提议队伍：${team.map((id) => nameOf(room, id)).join('、')}`, { kind: 'action', playerId: user.id });
       cb?.({});
       broadcastRoom(room);
     });
@@ -498,10 +533,38 @@ export function initRooms(io) {
       assassinate(g, data?.targetId);
       touch(room);
       const target = g.players.find((p) => p.id === data?.targetId);
-      log(room, `刺客刺杀了 ${nameOf(room, data?.targetId)}（${ROLES[target?.role]?.name || '未知'}）`);
+      log(room, `刺客刺杀了 ${nameOf(room, data?.targetId)}（${ROLES[target?.role]?.name || '未知'}）`, { kind: 'result' });
       cb?.({});
       broadcastRoom(room);
       endGameIfDone(room);
+    });
+
+    socket.on('room:interact', (data, cb) => {
+      const room = getRoomOf(user.id);
+      if (!room) return cb?.({ error: '你不在房间中' });
+      const kind = data?.kind;
+      const target = room.players.find((p) => p.id === data?.targetId);
+      if (!target || target.id === user.id) return cb?.({ error: '无效目标' });
+      if (!['tomato', 'bomb', 'taunt'].includes(kind)) return cb?.({ error: '无效互动' });
+      let text = null;
+      if (kind === 'taunt') {
+        if (!TAUNTS.includes(data?.text)) return cb?.({ error: '无效的嘲讽语句' });
+        text = data.text;
+      }
+      room.interactAt = room.interactAt || {};
+      const now = Date.now();
+      if (now - (room.interactAt[user.id] || 0) < INTERACT_COOLDOWN) {
+        return cb?.({ error: '太快了，歇一会儿再丢' });
+      }
+      room.interactAt[user.id] = now;
+      touch(room);
+      io.to(`room:${room.code}`).emit('game:interact', {
+        kind, text,
+        fromId: user.id, fromName: user.username,
+        targetId: target.id, targetName: target.username,
+        at: now,
+      });
+      cb?.({});
     });
 
     socket.on('disconnect', () => {

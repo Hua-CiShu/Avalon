@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, setToken } from '../api.js';
 import { resetSocket } from '../socket.js';
 import { useApp } from '../App.jsx';
+import FantasyArt from '../components/FantasyArt.jsx';
 
 export default function Auth() {
   const [mode, setMode] = useState('login');
@@ -36,6 +37,13 @@ export default function Auth() {
 
   return (
     <div className="center-page">
+      <div className="hero auth" style={{ width: 320 }}>
+        <FantasyArt variant="banner" />
+        <div className="hero-title">
+          <h2 style={{ fontSize: 30 }}>阿瓦隆</h2>
+          <p>进入卡美洛</p>
+        </div>
+      </div>
       <form className="card auth-card" onSubmit={submit}>
         <h2>{mode === 'login' ? '登录' : '注册'}</h2>
         <input

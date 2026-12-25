@@ -3,15 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { emit } from '../socket.js';
 import { useApp } from '../App.jsx';
 import RoleIcon, { ROLE_NAMES } from '../components/RoleIcon.jsx';
+import Avatar from '../components/Avatar.jsx';
 import Crown from '../components/Crown.jsx';
+import FantasyArt from '../components/FantasyArt.jsx';
+import InteractMenu from '../components/InteractMenu.jsx';
+import LogList from '../components/LogList.jsx';
 
 export default function Game() {
-  const { game, room, user, logs } = useApp();
+  const { game, room, user, clearRoomState } = useApp();
   const navigate = useNavigate();
   const [picked, setPicked] = useState([]); // 队长选的队伍
   const [target, setTarget] = useState(null); // 刺客目标
   const [voted, setVoted] = useState(false);
   const [acted, setActed] = useState(false);
+  const [menuFor, setMenuFor] = useState(null); // 互动菜单目标
   const [iconSet, setIconSet] = useState(() => localStorage.getItem('avalon_icon_set') || 'hand');
 
   function switchIconSet(next) {
@@ -83,12 +88,14 @@ export default function Game() {
 
   async function leave() {
     await emit('room:leave');
+    clearRoomState();
     navigate('/lobby');
   }
 
   return (
     <div className="page game">
       <section className="card board">
+        <FantasyArt variant="table" />
         <div className="board-toolbar">
           <label className="muted small">图标风格</label>
           <select value={iconSet} onChange={(e) => switchIconSet(e.target.value)}>
@@ -122,13 +129,16 @@ export default function Game() {
             return (
               <div
                 key={s.id}
+                data-seat={s.id}
                 className={`seat ${isSelf ? 'me' : ''} ${selected ? 'selected' : ''} ${selectable ? 'clickable' : ''}`}
                 onClick={() => {
                   if (phase === 'propose' && isLeader) togglePick(s.id);
                   if (phase === 'assassinate' && myRole.role === 'assassin' && s.id !== user.id) setTarget(s.id);
                 }}
               >
-                <RoleIcon role={s.role} size={52} dim={phase !== 'ended' && !isSelf} set={iconSet} />
+                {phase === 'ended' && s.role
+                  ? <RoleIcon role={s.role} size={52} set={iconSet} />
+                  : <Avatar avatar={s.avatar} size={52} dim={false} />}
                 <span className="seat-name">
                   {s.username}
                   {s.id === game.leaderId && phase !== 'ended' && <Crown />}
@@ -139,6 +149,20 @@ export default function Game() {
                 )}
                 {game.proposal?.team?.includes(s.id) && phase !== 'ended' && <span className="tag team">队员</span>}
                 {phase === 'ended' && s.role && <span className="tag">{ROLE_NAMES[s.role]}</span>}
+                {!isSelf && (
+                  <>
+                    <button
+                      className="interact-btn"
+                      title="互动"
+                      onClick={(e) => { e.stopPropagation(); setMenuFor(menuFor === s.id ? null : s.id); }}
+                    >
+                      🍅
+                    </button>
+                    {menuFor === s.id && (
+                      <InteractMenu targetId={s.id} onClose={() => setMenuFor(null)} />
+                    )}
+                  </>
+                )}
               </div>
             );
           })}
@@ -155,11 +179,18 @@ export default function Game() {
                   <div className="role-name">{ROLE_NAMES[myRole.role]}</div>
                   <div className={`side ${mySide}`}>{mySide === 'good' ? '正义阵营' : '邪恶阵营'}</div>
                   <p className="muted">{myRole.nightText}</p>
-                  {myRole.nightTargets.length > 0 && (
-                    <p>{myRole.nightTargets.map((t) => t.username).join('、')}</p>
-                  )}
                 </div>
               </div>
+              {myRole.nightTargets.length > 0 && (
+                <div className="night-targets">
+                  {myRole.nightTargets.map((t) => (
+                    <div key={t.id} className="night-target">
+                      <Avatar avatar={t.avatar} size={36} />
+                      <span>{t.username}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {myRole.ready ? (
                 <p className="muted">等待其他玩家确认角色（{game.readyCount}/{game.seats.length}）…</p>
               ) : (
@@ -248,9 +279,7 @@ export default function Game() {
 
       <aside className="card log-panel">
         <h3>游戏记录</h3>
-        <ul>
-          {logs.map((l, i) => <li key={i}>{l.text}</li>)}
-        </ul>
+        <LogList />
       </aside>
     </div>
   );

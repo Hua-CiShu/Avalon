@@ -19,6 +19,7 @@ function publicUser(user) {
   return {
     id: user.id,
     username: user.username,
+    avatar: user.avatar,
     gamesPlayed: user.games_played,
     gamesWon: user.games_won,
   };
@@ -75,7 +76,7 @@ export function socketAuth(socket, next) {
     const payload = jwt.verify(socket.handshake.auth?.token || '', JWT_SECRET);
     const user = getUserById(payload.uid);
     if (!user) return next(new Error('unauthorized'));
-    socket.user = { id: user.id, username: user.username };
+    socket.user = { id: user.id, username: user.username, avatar: user.avatar };
     next();
   } catch {
     next(new Error('unauthorized'));

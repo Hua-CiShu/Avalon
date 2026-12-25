@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import authRouter, { socketAuth } from './auth.js';
+import profileRouter from './profile.js';
 import { initRooms, listPublicRooms } from './rooms.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -15,6 +16,7 @@ const io = new Server(server, {
 
 app.use(express.json());
 app.use('/api', authRouter);
+app.use('/api', profileRouter);
 app.get('/api/rooms', (_req, res) => res.json({ rooms: listPublicRooms() }));
 
 // 生产模式：托管前端构建产物
