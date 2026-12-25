@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { emit } from '../socket.js';
 import { useApp } from '../App.jsx';
 import RoleIcon, { ROLE_NAMES } from '../components/RoleIcon.jsx';
+import Crown from '../components/Crown.jsx';
 
 export default function Game() {
   const { game, room, user, logs } = useApp();
@@ -130,7 +131,7 @@ export default function Game() {
                 <RoleIcon role={s.role} size={52} dim={phase !== 'ended' && !isSelf} set={iconSet} />
                 <span className="seat-name">
                   {s.username}
-                  {s.id === game.leaderId && phase !== 'ended' && ' 👑'}
+                  {s.id === game.leaderId && phase !== 'ended' && <Crown />}
                 </span>
                 {phase !== 'ended' && isSelf && <span className="tag">我</span>}
                 {phase === 'vote' && game.proposal?.votes?.[s.id] !== undefined && (
