@@ -106,6 +106,53 @@ export default function FantasyArt({ variant = 'banner', className = '' }) {
       {/* 湖面/地面雾 */}
       <rect x="0" y={h * 0.78} width={w} height={h * 0.22} fill="url(#mist)" />
       <rect x="0" y={h * 0.86} width={w} height={h * 0.14} fill="var(--art-mountain-1, #0a0f20)" opacity="0.85" />
+
+      {/* 中立主题：流星 */}
+      <g className="art-extra art-neutral" stroke="#e8ddbb" strokeLinecap="round">
+        <line x1={w * 0.16} y1={h * 0.12} x2={w * 0.24} y2={h * 0.2} strokeWidth="2.4" opacity="0.9" />
+        <line x1={w * 0.13} y1={h * 0.1} x2={w * 0.16} y2={h * 0.12} strokeWidth="1.2" opacity="0.5" />
+        <circle cx={w * 0.245} cy={h * 0.205} r="2.6" fill="#e8ddbb" stroke="none" />
+      </g>
+
+      {/* 正义主题：太阳光芒 + 飞鸟 */}
+      <g className="art-extra art-good">
+        <g stroke="#ffd976" strokeWidth="3" strokeLinecap="round" opacity="0.85">
+          {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => {
+            const cx = w * 0.78, cy = h * 0.22;
+            const r0 = h * 0.1, r1 = h * 0.14;
+            const rad = (deg * Math.PI) / 180;
+            return (
+              <line
+                key={deg}
+                x1={cx + Math.cos(rad) * r0} y1={cy + Math.sin(rad) * r0}
+                x2={cx + Math.cos(rad) * r1} y2={cy + Math.sin(rad) * r1}
+              />
+            );
+          })}
+        </g>
+        <g stroke="#33415c" strokeWidth="2.4" fill="none" strokeLinecap="round">
+          <path d={`M${w * 0.16} ${h * 0.28} q8 -8 16 0 q8 -8 16 0`} />
+          <path d={`M${w * 0.22} ${h * 0.2} q6 -6 12 0 q6 -6 12 0`} />
+          <path d={`M${w * 0.58} ${h * 0.16} q7 -7 14 0 q7 -7 14 0`} />
+        </g>
+      </g>
+
+      {/* 邪恶主题：血月蝙蝠 + 地缝红光 */}
+      <g className="art-extra art-evil">
+        <g fill="#080206">
+          {[[0.68, 0.14, 1], [0.86, 0.3, 0.8], [0.6, 0.3, 0.65]].map(([fx, fy, s], i) => (
+            <path
+              key={i}
+              transform={`translate(${w * fx} ${h * fy}) scale(${s * h / 360})`}
+              d="M0 0 Q6 -8 12 -1 Q15 -5 18 -4 Q21 -5 24 -1 Q30 -8 36 0 Q30 4 24 2 L18 6 L12 2 Q6 4 0 0 Z"
+            />
+          ))}
+        </g>
+        <path
+          d={`M${w * 0.42} ${h * 0.95} l${w * 0.02} ${-h * 0.03} l${w * 0.015} ${h * 0.02} l${w * 0.02} ${-h * 0.04} l${w * 0.02} ${h * 0.05}`}
+          stroke="#ff5a3c" strokeWidth="3" fill="none" opacity="0.8" strokeLinecap="round"
+        />
+      </g>
     </svg>
   );
 }

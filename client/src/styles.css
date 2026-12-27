@@ -161,12 +161,23 @@
 }
 [data-theme='evil'] .card::before { display: none; }
 [data-theme='evil'] .card h2, [data-theme='evil'] .card h3 {
-  letter-spacing: 5px; text-transform: uppercase;
+  letter-spacing: 2px;
   text-shadow: 0 0 12px rgba(240, 96, 79, 0.6);
 }
+[data-theme='evil'] .card h2::after, [data-theme='evil'] .card h3::after {
+  content: ''; display: block; height: 5px; margin-top: 8px; width: 72%;
+  background: repeating-linear-gradient(135deg, var(--color-gold) 0 7px, transparent 7px 14px);
+}
 [data-theme='evil'] .logo {
-  letter-spacing: 10px;
+  letter-spacing: 6px;
   text-shadow: 0 0 8px rgba(240, 96, 79, 0.9), 0 0 26px rgba(194, 58, 48, 0.6);
+  animation: logo-glitch 4s infinite steps(1);
+}
+@keyframes logo-glitch {
+  0%, 91% { transform: none; }
+  92% { transform: translate(1px, -1px) skewX(4deg); }
+  94% { transform: translate(-2px, 1px) skewX(-2deg); }
+  96% { transform: none; }
 }
 [data-theme='evil'] button {
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
@@ -607,3 +618,58 @@ button.link.danger { color: var(--color-evil); background: none; }
 [data-theme='good'] .hero .hero-title { text-shadow: 0 1px 10px rgba(255, 252, 240, 0.95); }
 [data-theme='good'] .hero .hero-title h2 { color: #2c4a70; }
 [data-theme='good'] .hero .hero-title p { color: #44546e; }
+
+/* ================= 主题结构差异化 ================= */
+
+/* ---- 中立 · 午夜议事厅：鎏金菱形饰章 + 圆角 ---- */
+[data-theme='neutral'] { color-scheme: dark; }
+.card h2::before { font-size: 0.72em; color: var(--color-gold); }
+[data-theme='neutral'] .card h2::before { content: '◆  '; }
+[data-theme='good'] .card h2::before { content: '✦  '; }
+[data-theme='evil'] .card h2::before { content: '†  '; }
+
+/* ---- 正义 · 卡美洛黎明：药丸按钮 + 双线边框 + 花饰 ---- */
+[data-theme='good'] { color-scheme: light; }
+[data-theme='good'] button { border-radius: 999px; }
+[data-theme='good'] input, [data-theme='good'] select { border-radius: 999px; }
+[data-theme='good'] .card h2, [data-theme='good'] .card h3 {
+  border-bottom: 3px double var(--color-border); padding-bottom: 8px;
+}
+[data-theme='good'] .quest-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-gold) 20%, transparent); }
+[data-theme='good'] .avatar-frame { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-gold) 30%, transparent), 0 2px 8px rgba(90, 100, 120, 0.25); }
+[data-theme='good'] .badge { border-radius: 999px; }
+[data-theme='good'] .tag { border-radius: 999px; }
+[data-theme='good'] .hero { border-radius: 24px; }
+
+/* ---- 邪恶 · 暗影堡垒：斜切一切 + 锯齿分隔 ---- */
+[data-theme='evil'] { color-scheme: dark; }
+[data-theme='evil'] .hero {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 24px) 100%, 24px 100%, 0 calc(100% - 18px));
+  border-radius: 0;
+}
+[data-theme='evil'] .topbar { border-bottom: none; position: relative; }
+[data-theme='evil'] .topbar::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 6px;
+  background: repeating-linear-gradient(90deg, var(--color-gold) 0 10px, transparent 10px 20px);
+  clip-path: polygon(0 0, 100% 0, 100% 2px, 0 6px);
+}
+[data-theme='evil'] .room-code, [data-theme='evil'] .tag, [data-theme='evil'] .badge {
+  border-radius: 0;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+[data-theme='evil'] .stat-box .num, [data-theme='evil'] .role-name {
+  text-shadow: 0 0 10px rgba(240, 96, 79, 0.7);
+}
+[data-theme='evil'] .log-entry { letter-spacing: 0.5px; }
+
+/* ---- 场景画按主题切换专属元素 ---- */
+.art-extra { display: none; }
+[data-theme='neutral'] .art-neutral { display: block; }
+[data-theme='good'] .art-good { display: block; }
+[data-theme='evil'] .art-evil { display: block; }
+
+/* 黎明主题横幅副标题加可读性底衬 */
+[data-theme='good'] .hero .hero-title p {
+  background: rgba(255, 252, 240, 0.72); border-radius: 999px;
+  padding: 3px 16px; color: #33415c;
+}
