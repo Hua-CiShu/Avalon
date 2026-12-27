@@ -1,5 +1,6 @@
 /* 阿瓦隆西幻主题：午夜城堡 + 胡桃木面板 + 鎏金描边 + 羊皮纸文字
    与手绘角色图标（奶油描边令牌）同一视觉体系 */
+/* ===== 中立主题（默认）：午夜议事厅 —— 胡桃木 + 鎏金 + 圆角 ===== */
 :root {
   --color-background: #0a0e1c;
   --color-card: #151d31;
@@ -46,59 +47,146 @@
   --transition: 180ms ease;
 }
 
-/* 正义主题：卡美洛黎明，银蓝圣光 */
+/* ===== 正义主题：卡美洛黎明 —— 明亮象牙白 + 银蓝 + 大圆角 + 光柱 ===== */
 [data-theme='good'] {
-  --color-background: #0d1a2e;
-  --color-card: #16243d;
-  --color-card-2: #1f3050;
-  --color-foreground: #eef3fb;
-  --color-muted-foreground: #93a8c4;
-  --color-border: rgba(159, 195, 240, 0.3);
-  --color-gold: #7aa8dd;
-  --color-gold-bright: #b9d4f5;
-  --color-on-gold: #0b1a2e;
-  --color-ring: #9cc3f0;
-  --card-grad-0: #1a2c4a;
-  --card-grad-1: #101f38;
-  --color-well: #0c1728;
-  --art-sky-0: #12233f;
-  --art-sky-1: #274a7a;
-  --art-sky-2: #7d97c4;
-  --art-mountain-0: #1a2c4a;
-  --art-mountain-1: #101f38;
-  --art-silhouette: #0a1526;
-  --art-mist: #cfe0f5;
-  --art-moon: #f5f1e0;
-  --art-window: #ffe9a8;
-  --art-flag: #7aa8dd;
+  --color-background: #e9e2d2;
+  --color-card: #f7f2e4;
+  --color-card-2: #ece4cf;
+  --color-foreground: #2c2a20;
+  --color-muted-foreground: #6d6550;
+  --color-border: rgba(122, 142, 172, 0.45);
+  --color-gold: #4a6f9e;
+  --color-gold-bright: #31598c;
+  --color-on-gold: #f4f8ff;
+  --color-destructive: #a8323e;
+  --color-destructive-hover: #c0404d;
+  --color-on-destructive: #fdf0e8;
+  --color-good: #2e5f9e;
+  --color-evil: #b03a44;
+  --color-ring: #4a6f9e;
+  --card-grad-0: #faf6ea;
+  --card-grad-1: #efe8d4;
+  --color-well: #e3dac2;
+  --art-sky-0: #7d9fc8;
+  --art-sky-1: #aec6e4;
+  --art-sky-2: #e8dfc0;
+  --art-mountain-0: #6d84a8;
+  --art-mountain-1: #546a8c;
+  --art-silhouette: #33415c;
+  --art-mist: #ffffff;
+  --art-moon: #ffd976;
+  --art-window: #fff3c8;
+  --art-flag: #4a6f9e;
+
+  --font-heading: 'Didot', 'Bodoni MT', 'Songti SC', 'STSong', serif;
+  --font-body: 'Avenir Next', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+
+  --radius: 20px;
+  --radius-sm: 12px;
 }
 
-/* 邪恶主题：暗影堡垒，绯红余烬 */
-[data-theme='evil'] {
-  --color-background: #12080d;
-  --color-card: #1f0f16;
-  --color-card-2: #2b1520;
-  --color-foreground: #f2ded6;
-  --color-muted-foreground: #b08f88;
-  --color-border: rgba(224, 120, 108, 0.3);
-  --color-gold: #b8493f;
-  --color-gold-bright: #e07a6d;
-  --color-on-gold: #2a0d0c;
-  --color-ring: #d06a5e;
-  --card-grad-0: #2a1220;
-  --card-grad-1: #180a10;
-  --color-well: #170a10;
-  --art-sky-0: #160810;
-  --art-sky-1: #381222;
-  --art-sky-2: #6b2130;
-  --art-mountain-0: #24101a;
-  --art-mountain-1: #160a10;
-  --art-silhouette: #0c0408;
-  --art-mist: #d8988c;
-  --art-moon: #f0c9b0;
-  --art-window: #ff8a4d;
-  --art-flag: #d4a94e;
+/* 黎明光柱 */
+[data-theme='good'] body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    repeating-linear-gradient(105deg, transparent 0 90px, rgba(255, 252, 240, 0.35) 90px 130px, transparent 130px 260px),
+    radial-gradient(900px 400px at 75% -5%, rgba(255, 232, 160, 0.5), transparent);
 }
+[data-theme='good'] body {
+  background:
+    radial-gradient(1100px 500px at 50% -8%, rgba(190, 210, 235, 0.6), transparent),
+    radial-gradient(800px 400px at 8% 100%, rgba(255, 232, 160, 0.25), transparent),
+    var(--color-background);
+}
+[data-theme='good'] .card {
+  box-shadow: 0 10px 30px rgba(90, 100, 120, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+[data-theme='good'] .card::before { border-color: rgba(122, 142, 172, 0.25); }
+[data-theme='good'] .logo { text-shadow: 0 0 18px rgba(255, 217, 118, 0.8); }
+[data-theme='good'] button.primary {
+  background: linear-gradient(160deg, #6d93c4, #4a6f9e 60%, #3a5c86);
+  border-color: #2c4a70; text-shadow: 0 1px 0 rgba(0, 20, 40, 0.3);
+}
+[data-theme='good'] .quest-dot { border-radius: 50% 50% 46% 46%; }
+
+/* ===== 邪恶主题：暗影堡垒 —— 纯黑 + 血红辉光 + 切角 + 扫描线 ===== */
+[data-theme='evil'] {
+  --color-background: #060406;
+  --color-card: #120a0e;
+  --color-card-2: #1c0f14;
+  --color-foreground: #eddcd4;
+  --color-muted-foreground: #9c7a72;
+  --color-border: rgba(224, 90, 78, 0.4);
+  --color-gold: #c23a30;
+  --color-gold-bright: #f0604f;
+  --color-on-gold: #ffe8e0;
+  --color-destructive: #6e1420;
+  --color-destructive-hover: #8e1c2b;
+  --color-on-destructive: #ffe4de;
+  --color-good: #7fb2ff;
+  --color-evil: #ff5a4d;
+  --color-ring: #e04a3e;
+  --card-grad-0: #180b10;
+  --card-grad-1: #0c0508;
+  --color-well: #0a0508;
+  --art-sky-0: #12040a;
+  --art-sky-1: #3c0c16;
+  --art-sky-2: #701820;
+  --art-mountain-0: #1e080e;
+  --art-mountain-1: #120408;
+  --art-silhouette: #080206;
+  --art-mist: #d86a5c;
+  --art-moon: #ff9a6a;
+  --art-window: #ff5a3c;
+  --art-flag: #d4a94e;
+
+  --font-heading: 'Copperplate', 'Copperplate Gothic Light', 'STHeiti', 'Songti SC', serif;
+  --font-body: 'Futura', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+
+  --radius: 3px;
+  --radius-sm: 2px;
+}
+
+/* 扫描线 + 余烬底光 */
+[data-theme='evil'] body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, 0.22) 3px 4px),
+    radial-gradient(1000px 300px at 50% 108%, rgba(194, 58, 48, 0.22), transparent);
+}
+[data-theme='evil'] .card {
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  border: 1px solid rgba(224, 90, 78, 0.5);
+  box-shadow: 0 0 24px rgba(194, 58, 48, 0.12), 0 10px 30px rgba(0, 0, 0, 0.7);
+}
+[data-theme='evil'] .card::before { display: none; }
+[data-theme='evil'] .card h2, [data-theme='evil'] .card h3 {
+  letter-spacing: 5px; text-transform: uppercase;
+  text-shadow: 0 0 12px rgba(240, 96, 79, 0.6);
+}
+[data-theme='evil'] .logo {
+  letter-spacing: 10px;
+  text-shadow: 0 0 8px rgba(240, 96, 79, 0.9), 0 0 26px rgba(194, 58, 48, 0.6);
+}
+[data-theme='evil'] button {
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  letter-spacing: 1px;
+}
+[data-theme='evil'] button.primary {
+  background: linear-gradient(160deg, #f0604f, #c23a30 60%, #8e241e);
+  border: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+[data-theme='evil'] button:hover:not(:disabled) { box-shadow: 0 0 16px rgba(240, 96, 79, 0.5); }
+[data-theme='evil'] .quest-dot { border-radius: 4px; transform: rotate(45deg); }
+[data-theme='evil'] .quest-dot > span { transform: rotate(-45deg); }
+[data-theme='evil'] .avatar-frame { border-radius: 4px; box-shadow: 0 0 12px rgba(240, 96, 79, 0.4); }
+[data-theme='evil'] .avatar-frame svg { clip-path: circle(46%); }
+[data-theme='evil'] .night-target, [data-theme='evil'] .stat-box,
+[data-theme='evil'] .codex-card, [data-theme='evil'] .game-record {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+.app { position: relative; z-index: 1; }
 
 * { box-sizing: border-box; }
 
@@ -297,8 +385,8 @@ button.link.danger { color: var(--color-evil); background: none; }
   color: var(--color-gold-bright); font-weight: 700;
   font-family: var(--font-heading); letter-spacing: 1px;
 }
-.log-entry.vote { color: #b9c6e8; }
-.log-entry.quest { color: #d8b46a; font-weight: 600; }
+.log-entry.vote { color: color-mix(in srgb, var(--color-good) 55%, var(--color-foreground)); }
+.log-entry.quest { color: color-mix(in srgb, var(--color-gold) 70%, var(--color-foreground)); font-weight: 600; }
 .log-entry.result {
   color: var(--color-gold-bright); font-weight: 700;
   background: color-mix(in srgb, var(--color-gold) 8%, transparent); border-radius: 6px;
@@ -356,7 +444,7 @@ button.link.danger { color: var(--color-evil); background: none; }
   font-size: 11px; background: var(--color-card-2); border-radius: 4px;
   padding: 1px 6px; color: var(--color-muted-foreground);
 }
-.tag.team { background: #1d3a5f; color: var(--color-good); }
+.tag.team { background: color-mix(in srgb, var(--color-good) 22%, var(--color-card)); color: var(--color-good); }
 
 .phase-box { text-align: center; padding: var(--space-2); border-top: 1px solid var(--color-border); }
 .phase-box h3 { font-family: var(--font-heading); letter-spacing: 1px; }
@@ -503,8 +591,8 @@ button.link.danger { color: var(--color-evil); background: none; }
 }
 .codex-card h4 { margin: 0 0 4px; font-family: var(--font-heading); color: var(--color-gold-bright); }
 .codex-card .side-tag { font-size: 11px; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
-.codex-card .side-tag.good { background: #1d3a5f; color: var(--color-good); }
-.codex-card .side-tag.evil { background: #4a1d24; color: var(--color-evil); }
+.codex-card .side-tag.good { background: color-mix(in srgb, var(--color-good) 18%, var(--color-card)); color: var(--color-good); }
+.codex-card .side-tag.evil { background: color-mix(in srgb, var(--color-evil) 18%, var(--color-card)); color: var(--color-evil); }
 .codex-card p { margin: 4px 0 0; font-size: 13px; color: var(--color-muted-foreground); line-height: 1.6; }
 
 /* ---------- 动效偏好 ---------- */
@@ -514,3 +602,8 @@ button.link.danger { color: var(--color-evil); background: none; }
     animation-duration: 0.01ms !important;
   }
 }
+
+/* 黎明主题下横幅标题用深色描影 */
+[data-theme='good'] .hero .hero-title { text-shadow: 0 1px 10px rgba(255, 252, 240, 0.95); }
+[data-theme='good'] .hero .hero-title h2 { color: #2c4a70; }
+[data-theme='good'] .hero .hero-title p { color: #44546e; }

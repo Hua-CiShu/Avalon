@@ -24,7 +24,11 @@ export default function App() {
   const [game, setGame] = useState(null); // 个人视角游戏状态
   const [logs, setLogs] = useState([]);
   const [interactions, setInteractions] = useState([]); // 进行中的互动物件
-  const [theme, setTheme] = useState(() => localStorage.getItem('avalon_theme') || 'neutral');
+  const [theme, setTheme] = useState(() =>
+    new URLSearchParams(window.location.search).get('theme')
+    || localStorage.getItem('avalon_theme')
+    || 'neutral'
+  );
   const [loading, setLoading] = useState(!!getToken());
   const navigate = useNavigate();
 
