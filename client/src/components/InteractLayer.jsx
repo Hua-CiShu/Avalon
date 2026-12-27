@@ -53,13 +53,14 @@ function FlyingItem({ item }) {
 function TauntBubble({ item }) {
   const [pos, setPos] = useState(null);
   useEffect(() => {
-    const c = seatCenter(item.targetId);
+    // 气泡从发言者自己的座位冒出
+    const c = seatCenter(item.fromId);
     setPos(c ? { x: c.x, y: c.y } : { x: window.innerWidth / 2, y: 100 });
   }, [item]);
   if (!pos) return null;
   return (
     <span className="taunt-bubble" style={{ left: pos.x - 20, top: pos.y - 78 }}>
-      {item.text}
+      <span className="taunt-to">@{item.targetName}</span> {item.text}
     </span>
   );
 }

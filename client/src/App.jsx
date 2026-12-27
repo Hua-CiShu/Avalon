@@ -12,14 +12,26 @@ import Rules from './pages/Rules.jsx';
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
+const THEMES = [
+  ['neutral', '中立', '⚖️'],
+  ['good', '正义', '🛡️'],
+  ['evil', '邪恶', '🗡️'],
+];
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [room, setRoom] = useState(null); // 公共房间状态
   const [game, setGame] = useState(null); // 个人视角游戏状态
   const [logs, setLogs] = useState([]);
   const [interactions, setInteractions] = useState([]); // 进行中的互动物件
+  const [theme, setTheme] = useState(() => localStorage.getItem('avalon_theme') || 'neutral');
   const [loading, setLoading] = useState(!!getToken());
   const navigate = useNavigate();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('avalon_theme', theme);
+  }, [theme]);
 
   const clearRoomState = useCallback(() => {
     setRoom(null);
@@ -81,6 +93,18 @@ export default function App() {
             <h1 className="logo" onClick={() => navigate('/')}>阿瓦隆</h1>
             <NavLink to="/lobby">大厅</NavLink>
             <NavLink to="/rules">规则</NavLink>
+            <span className="theme-switch" title="切换主题">
+              {THEMES.map(([key, label, icon]) => (
+                <button
+                  key={key}
+                  className={theme === key ? 'on' : ''}
+                  title={`${label}主题`}
+                  onClick={() => setTheme(key)}
+                >
+                  {icon}
+                </button>
+              ))}
+            </span>
           </div>
           {user && (
             <div className="user-chip">
@@ -89,7 +113,7 @@ export default function App() {
                 <span className="chip-name">{user.username}</span>
                 <span className="muted">战绩 {user.gamesWon ?? 0}/{user.gamesPlayed ?? 0}</span>
               </NavLink>
-              <button className="link" onClick={logout}>退出</button>
+              <button className="link" onClick={logout}>退出登录</button>
             </div>
           )}
         </header>

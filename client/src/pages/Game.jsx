@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { emit } from '../socket.js';
 import { useApp } from '../App.jsx';
 import RoleIcon, { ROLE_NAMES } from '../components/RoleIcon.jsx';
+import Portrait from '../components/Portrait.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Crown from '../components/Crown.jsx';
 import FantasyArt from '../components/FantasyArt.jsx';
@@ -92,11 +93,21 @@ export default function Game() {
     navigate('/lobby');
   }
 
+  async function abandon() {
+    if (!window.confirm('确定离开本局吗？你的席位将由机器人托管，本局仍计入战绩。')) return;
+    await emit('room:leave');
+    clearRoomState();
+    navigate('/lobby');
+  }
+
   return (
     <div className="page game">
       <section className="card board">
         <FantasyArt variant="table" />
         <div className="board-toolbar">
+          {phase !== 'ended' && (
+            <button className="link danger" onClick={abandon}>离开本局（机器人托管）</button>
+          )}
           <label className="muted small">图标风格</label>
           <select value={iconSet} onChange={(e) => switchIconSet(e.target.value)}>
             <option value="hand">手绘线条</option>
@@ -144,6 +155,8 @@ export default function Game() {
                   {s.id === game.leaderId && phase !== 'ended' && <Crown />}
                 </span>
                 {phase !== 'ended' && isSelf && <span className="tag">我</span>}
+                {s.abandoned && phase !== 'ended' && <span className="tag">托管</span>}
+                {s.isBot && !s.abandoned && phase !== 'ended' && <span className="tag">AI</span>}
                 {phase === 'vote' && game.proposal?.votes?.[s.id] !== undefined && (
                   <span className="tag">{game.proposal.votes[s.id] ? '赞成' : '反对'}</span>
                 )}
@@ -174,7 +187,7 @@ export default function Game() {
             <div className="phase-box">
               <h3>你的角色</h3>
               <div className="role-card">
-                <RoleIcon role={myRole.role} size={84} set={iconSet} />
+                <Portrait role={myRole.role} width={120} />
                 <div>
                   <div className="role-name">{ROLE_NAMES[myRole.role]}</div>
                   <div className={`side ${mySide}`}>{mySide === 'good' ? '正义阵营' : '邪恶阵营'}</div>

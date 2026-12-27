@@ -1,4 +1,5 @@
 import RoleIcon, { ROLE_NAMES } from '../components/RoleIcon.jsx';
+import Portrait from '../components/Portrait.jsx';
 import FantasyArt from '../components/FantasyArt.jsx';
 
 // 与服务端 game.js 相同的规则数据
@@ -79,7 +80,7 @@ export default function Rules() {
         <div className="role-codex">
           {CODEX.map(([role, side, desc]) => (
             <div className="codex-card" key={role}>
-              <RoleIcon role={role} size={44} set="hand" />
+              <Portrait role={role} width={64} />
               <div>
                 <h4>
                   {ROLE_NAMES[role]}

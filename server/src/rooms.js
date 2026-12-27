@@ -47,7 +47,7 @@ function publicRoom(room) {
     hostId: room.hostId,
     capacity: room.capacity,
     options: room.options,
-    players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar || 'servant', isBot: !!p.isBot })),
+    players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar || 'servant', isBot: !!p.isBot, abandoned: !!p.abandoned })),
     phase: room.game ? room.game.phase : 'lobby',
   };
 }
@@ -85,7 +85,10 @@ function gameStateFor(room, userId) {
     questResults: g.questResults,
     voteTrack: g.voteTrack,
     leaderId,
-    seats,
+    seats: seats.map((s) => {
+      const rp = room.players.find((p) => p.id === s.id);
+      return { ...s, abandoned: !!rp?.abandoned };
+    }),
     winner: g.winner,
     endReason: g.endReason,
     me: null,
@@ -147,7 +150,8 @@ export function initRooms(io) {
 
   function getRoomOf(userId) {
     for (const room of rooms.values()) {
-      if (room.players.some((p) => p.id === userId)) return room;
+      // 中途离局（席位被托管）的玩家视为已不在房间
+      if (room.players.some((p) => p.id === userId && !p.abandoned)) return room;
     }
     return null;
   }
@@ -161,8 +165,17 @@ export function initRooms(io) {
     touch(room);
 
     if (inActiveGame) {
-      // 游戏进行中：保留席位，允许重连回来
-      if (!silent) log(room, `${socket.user.username} 暂时离开了（可回到房间继续游戏）`);
+      // 中途离局：席位交给机器人托管，本人回大厅，本局照常进行并计入战绩
+      room.players[idx].abandoned = true;
+      room.players[idx].isBot = true;
+      socket.emit('room:left');
+      if (room.players.every((p) => p.isBot)) {
+        // 没有真人观众了，直接解散
+        if (room.botTimer) clearTimeout(room.botTimer);
+        rooms.delete(room.code);
+        return;
+      }
+      log(room, `${socket.user.username} 离开了本局，席位由机器人托管`, { kind: 'action', playerId: socket.user.id });
       broadcastRoom(room);
       return;
     }

@@ -166,6 +166,16 @@ ok('新房主可再来一局', !again2.error);
 await sleep(300);
 ok('再来一局回到角色确认', bots[1].state.phase === 'reveal');
 
+// 中途离局：席位由机器人托管，本人回大厅并可另开房间
+await bots[2].emit('room:leave');
+await sleep(300);
+ok('中途离局收到 room:left', bots[2].left === true);
+ok('离局者可另开房间', !!(await bots[2].emit('room:create', { capacity: 5, options: {} })).room);
+// 其余真人确认角色；托管席位由机器人自动确认，游戏照常推进
+for (const i of [1, 3, 4]) await bots[i].emit('game:ready');
+await sleep(4000);
+ok('托管后游戏自动推进到组队阶段', bots[1].state.phase === 'propose');
+
 // 清理
 for (const b of bots) b.socket.close();
 const failed = results.filter(([, c]) => !c);
