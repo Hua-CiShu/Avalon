@@ -16,6 +16,5 @@ COPY server/ ./server/
 COPY --from=client-build /app/client/dist ./client/dist
 WORKDIR /app/server
 ENV PORT=3000 DATA_DIR=/data
-VOLUME /data
 EXPOSE 3000
 CMD ["node", "src/index.js"]
