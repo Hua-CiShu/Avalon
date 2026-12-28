@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, NavLink, useNavigate } from 'react-router-dom'
 import { api, getToken, setToken } from './api.js';
 import { getSocket, resetSocket } from './socket.js';
 import Avatar from './components/Avatar.jsx';
+import MediaPanel from './components/MediaPanel.jsx';
 import Auth from './pages/Auth.jsx';
 import Lobby from './pages/Lobby.jsx';
 import Room from './pages/Room.jsx';
@@ -131,6 +132,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
+        {user && room && <MediaPanel />}
       </div>
     </AppContext.Provider>
   );

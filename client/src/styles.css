@@ -673,3 +673,70 @@ button.link.danger { color: var(--color-evil); background: none; }
   background: rgba(255, 252, 240, 0.72); border-radius: 999px;
   padding: 3px 16px; color: #33415c;
 }
+
+/* ---------- 语音 / 视频面板 ---------- */
+.rtc-dock {
+  position: fixed; right: 20px; bottom: 20px; z-index: 80;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+}
+.rtc-fab {
+  width: 52px; height: 52px; border-radius: 50%; font-size: 22px;
+  background: var(--color-card); border: 1px solid var(--color-border);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); cursor: pointer;
+  transition: transform var(--transition);
+}
+.rtc-fab:hover { transform: scale(1.08); }
+.rtc-intro {
+  width: 260px; padding: 14px 16px; font-size: 13px;
+}
+.rtc-intro p { margin: 0 0 8px; }
+.rtc-intro-actions { display: flex; gap: 8px; margin-bottom: 6px; }
+.rtc-intro-actions button { flex: 1; font-size: 13px; padding: 7px 4px; }
+
+.rtc-panel {
+  position: fixed; right: 20px; bottom: 20px; z-index: 80;
+  width: 300px; background: var(--color-card);
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); overflow: hidden;
+}
+.rtc-panel-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 12px; font-size: 13px; font-weight: 600;
+  border-bottom: 1px solid var(--color-border);
+}
+.rtc-panel.collapsed .rtc-panel-head { border-bottom: none; }
+.rtc-tiles {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 10px;
+  max-height: 300px; overflow-y: auto;
+}
+.rtc-tile {
+  position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius-sm);
+  background: var(--color-well); overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+.rtc-tile video { width: 100%; height: 100%; object-fit: cover; }
+.rtc-tile video.mirrored { transform: scaleX(-1); }
+.rtc-tile-avatar {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+}
+.rtc-tile-name {
+  position: absolute; left: 6px; bottom: 4px; font-size: 11px;
+  background: rgba(0, 0, 0, 0.55); color: #f1e8d0;
+  padding: 1px 7px; border-radius: 999px; max-width: calc(100% - 12px);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rtc-tile.local { border-color: var(--color-gold); }
+.rtc-controls {
+  display: flex; gap: 8px; padding: 0 10px 10px; justify-content: center;
+}
+.rtc-controls button {
+  font-size: 16px; padding: 6px 12px; border-radius: 999px;
+  background: var(--color-well); border: 1px solid var(--color-border);
+  color: var(--color-foreground); cursor: pointer;
+}
+.rtc-controls .rtc-hangup {
+  background: var(--color-destructive); color: var(--color-on-destructive);
+  border-color: transparent; font-size: 13px;
+}
+.rtc-controls .rtc-hangup:hover { background: var(--color-destructive-hover); }
+.error-text { color: var(--color-evil); font-size: 12px; margin: 4px 12px; }

@@ -73,6 +73,34 @@ await sleep(3200);
 const taunt = await bots[1].emit('room:interact', { kind: 'taunt', targetId: bots[0].user.id, text: '就这？' });
 ok('嘲讽被接受', !taunt.error);
 
+// 语音/视频信令：1 号先开启，0 号随后开启并收到成员列表
+const rtcEvents = { joined1: [], signal1: [], left1: [] };
+bots[1].socket.on('rtc:peer-joined', (p) => rtcEvents.joined1.push(p));
+bots[1].socket.on('rtc:signal', (s) => rtcEvents.signal1.push(s));
+bots[1].socket.on('rtc:peer-left', (p) => rtcEvents.left1.push(p));
+const rtcJoin1 = await bots[1].emit('rtc:join', {});
+ok('开启语音（首个成员无对端）', !rtcJoin1.error && rtcJoin1.peers.length === 0);
+const rtcJoin0 = await bots[0].emit('rtc:join', {});
+ok('开启语音（收到已有成员）', !rtcJoin0.error && rtcJoin0.peers.some((p) => p.playerId === bots[1].user.id));
+await sleep(200);
+ok('新成员加入广播', rtcEvents.joined1.some((p) => p.playerId === bots[0].user.id));
+const targetSid = rtcJoin0.peers.find((p) => p.playerId === bots[1].user.id)?.socketId;
+bots[0].socket.emit('rtc:signal', { target: targetSid, data: { description: { type: 'offer', sdp: 'fake' } } });
+await sleep(200);
+ok('信令中转到达对端', rtcEvents.signal1.some((s) => s.data?.description?.type === 'offer'));
+// 未开启语音的玩家不能发信令
+const before = rtcEvents.signal1.length;
+bots[2].socket.emit('rtc:signal', { target: targetSid, data: { description: { type: 'offer', sdp: 'evil' } } });
+await sleep(200);
+ok('未开启语音者信令被拦截', rtcEvents.signal1.length === before);
+const rtcLeave0 = await bots[0].emit('rtc:leave', {});
+await sleep(200);
+ok('挂断广播', !rtcLeave0.error && rtcEvents.left1.length > 0);
+const rtcJoin0b = await bots[0].emit('rtc:join', {});
+ok('挂断后可重新加入', !rtcJoin0b.error);
+await bots[0].emit('rtc:leave', {});
+await bots[1].emit('rtc:leave', {});
+
 const start = await bots[0].emit('game:start');
 ok('开始游戏', !start.error);
 await sleep(300);

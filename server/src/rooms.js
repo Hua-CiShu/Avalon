@@ -148,6 +148,14 @@ export function initRooms(io) {
     });
   }
 
+  // ---------- 语音/视频信令（WebRTC mesh） ----------
+
+  function rtcRemove(room, socketId) {
+    if (room.rtc?.delete(socketId)) {
+      io.to(`room:${room.code}`).emit('rtc:peer-left', { socketId });
+    }
+  }
+
   function getRoomOf(userId) {
     for (const room of rooms.values()) {
       // 中途离局（席位被托管）的玩家视为已不在房间
@@ -159,6 +167,7 @@ export function initRooms(io) {
   function leaveRoom(socket, room, { silent = false } = {}) {
     const idx = room.players.findIndex((p) => p.id === socket.user.id);
     if (idx === -1) return;
+    rtcRemove(room, socket.id);
     const inActiveGame = room.game && room.game.phase !== 'ended'
       && room.game.players.some((p) => p.id === socket.user.id);
     socket.leave(`room:${room.code}`);
@@ -360,6 +369,7 @@ export function initRooms(io) {
         },
         players: [{ id: user.id, username: user.username, avatar: user.avatar || 'servant' }],
         game: null,
+        rtc: new Map(), // socketId -> { playerId, username, avatar }
         createdAt: Date.now(),
         lastActive: Date.now(),
       };
@@ -580,8 +590,40 @@ export function initRooms(io) {
       cb?.({});
     });
 
+    // ---------- 语音/视频信令 ----------
+
+    socket.on('rtc:join', (_data, cb) => {
+      const room = getRoomOf(user.id);
+      if (!room) return cb?.({ error: '你不在房间中' });
+      room.rtc ||= new Map();
+      const info = { playerId: user.id, username: user.username, avatar: user.avatar || 'servant' };
+      const peers = [...room.rtc.entries()]
+        .filter(([sid]) => sid !== socket.id)
+        .map(([socketId, p]) => ({ socketId, ...p }));
+      room.rtc.set(socket.id, info);
+      socket.to(`room:${room.code}`).emit('rtc:peer-joined', { socketId: socket.id, ...info });
+      cb?.({ peers });
+    });
+
+    socket.on('rtc:leave', (_data, cb) => {
+      const room = getRoomOf(user.id);
+      if (room?.rtc) rtcRemove(room, socket.id);
+      cb?.({});
+    });
+
+    socket.on('rtc:signal', (data) => {
+      const room = getRoomOf(user.id);
+      const target = String(data?.target || '');
+      if (!room?.rtc?.has(socket.id) || !room.rtc.has(target)) return;
+      io.to(target).emit('rtc:signal', { from: socket.id, playerId: user.id, data: data?.data });
+    });
+
     socket.on('disconnect', () => {
       // 保留房间席位，允许重连；房间空置超时由清理任务处理
+      // 语音/视频连接随断线立即移除
+      for (const room of rooms.values()) {
+        if (room.rtc?.has(socket.id)) rtcRemove(room, socket.id);
+      }
     });
   });
 
